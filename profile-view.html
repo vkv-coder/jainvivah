@@ -131,13 +131,18 @@
     const session = await requireAuth();
     if (!session) return;
 
-    const { data: myContact } = await supabaseClient
+    const { data: myContact, error: myContactErr } = await supabaseClient
       .from("mt_contacts")
       .select("mobile, mobile_verified")
       .eq("user_id", session.user.id)
       .maybeSingle();
 
     const viewerIsAdmin = await isAdmin();
+
+    if (myContactErr && !viewerIsAdmin) {
+      document.getElementById("pv-content").innerHTML = '<p class="pv-notfound">Could not verify your account. Please try again.</p>';
+      return;
+    }
 
     if ((!myContact || !myContact.mobile_verified) && !viewerIsAdmin) {
       queueToast("Please verify your mobile number on WhatsApp before viewing other profiles.", "info");
@@ -276,11 +281,16 @@
   async function renderContactAndBiodata(targetId, targetProfile, headerHtml) {
     const el = document.getElementById("pv-interest-section");
 
-    const { data: contact } = await supabaseClient
+    const { data: contact, error: contactErr } = await supabaseClient
       .from("mt_contacts")
       .select("mobile, alt_mobile, email, address")
       .eq("user_id", targetId)
       .maybeSingle();
+
+    if (contactErr) {
+      el.innerHTML = headerHtml + '<p class="pv-notfound">Could not load contact details. Please try again.</p>';
+      return "ERROR";
+    }
 
     let biodataHtml = "";
     const isImageBiodata = targetProfile.biodata_path && /\.(jpe?g|png|webp|gif)$/i.test(targetProfile.biodata_path);
@@ -405,15 +415,20 @@
 
     if (viewerIsAdmin) {
       const contact = await renderContactAndBiodata(targetId, targetProfile, '<div class="mt-reassurance">Admin view — full contact details and bio-data shown regardless of interest status.</div>');
-      renderAdminOutreach(targetProfile, contact, photoCount);
+      if (contact !== "ERROR") renderAdminOutreach(targetProfile, contact, photoCount);
       return;
     }
 
-    const { data: existing } = await supabaseClient
+    const { data: existing, error: existingErr } = await supabaseClient
       .from("mt_interests")
       .select("*")
       .or("and(sender_id.eq." + myId + ",receiver_id.eq." + targetId + "),and(sender_id.eq." + targetId + ",receiver_id.eq." + myId + ")")
       .maybeSingle();
+
+    if (existingErr) {
+      el.innerHTML = '<p class="pv-notfound">Could not load interest status. Please try again.</p>';
+      return;
+    }
 
     async function sendInterest() {
       const message = document.getElementById("pv-interest-message");

@@ -353,17 +353,23 @@
   }
 
   async function loadContactsTab() {
-    const { data: viewedByYouRows } = await supabaseClient
+    const { data: viewedByYouRows, error: viewedByYouErr } = await supabaseClient
       .from("mt_views")
       .select("viewed_id, created_at")
       .eq("viewer_id", myId)
       .order("created_at", { ascending: false });
 
-    const { data: viewedYouRows } = await supabaseClient
+    const { data: viewedYouRows, error: viewedYouErr } = await supabaseClient
       .from("mt_views")
       .select("viewer_id, created_at")
       .eq("viewed_id", myId)
       .order("created_at", { ascending: false });
+
+    if (viewedByYouErr || viewedYouErr) {
+      document.getElementById("in-viewed-by-you-list").innerHTML = '<p class="in-empty">Could not load. Please try again.</p>';
+      document.getElementById("in-viewed-you-list").innerHTML = '<p class="in-empty">Could not load. Please try again.</p>';
+      return;
+    }
 
     const viewedByYou = dedupeViewsByOtherParty(viewedByYouRows || [], "viewed_id");
     const viewedYou = dedupeViewsByOtherParty(viewedYouRows || [], "viewer_id");
