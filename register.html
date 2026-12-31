@@ -681,7 +681,10 @@
       .select("*")
       .eq("user_id", currentUser.id)
       .maybeSingle();
-    if (error) return null;
+    if (error) {
+      toast("Could not load your contact details.", "error");
+      return null;
+    }
     return data;
   }
 
